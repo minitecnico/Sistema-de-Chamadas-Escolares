@@ -1,0 +1,4 @@
+# Configuração do Cloudflare Pages (usada pelo wrangler no deploy e no `npm run pages:dev`).
+name = "sistema-de-chamadas-escolares"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
