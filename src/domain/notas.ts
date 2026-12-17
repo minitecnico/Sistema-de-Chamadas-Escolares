@@ -1,7 +1,7 @@
 import type { AtividadeNota, ConfigNotas, LancamentoNotas, Rede, Trimestre } from '@/types'
 
 /**
- * Notas por trimestre. A composição é configurável (tela Configurar notas); o padrão
+ * Notas por trimestre. A composição é configurável (`Rede.configNotas`); o padrão
  * repete as regras do sistema anterior (repositório "hello"):
  *
  * - Nota cheia (ex.: TESTE e E-CERM) vale 10 e entra sozinha na média.
@@ -40,8 +40,8 @@ export const CONFIG_NOTAS_PADRAO: ConfigNotas = {
   composicoes: TRIMESTRES.map(() => copiarComposicao(COMPOSICAO_PADRAO)),
 }
 
-/** Cópia independente (para editar sem mexer no original). */
-export function copiarConfigNotas(config: ConfigNotas): ConfigNotas {
+/** Cópia independente (para não alterar o padrão). */
+function copiarConfigNotas(config: ConfigNotas): ConfigNotas {
   return { ...config, composicoes: config.composicoes.map(copiarComposicao) }
 }
 
@@ -204,94 +204,6 @@ export function aprovadoNoAno(boletim: LinhaBoletim[], frequencia: number | null
     frequencia !== null &&
     frequencia >= minimo
   )
-}
-
-/** Explicação da conta, para mostrar ao professor. Ex.: "Média = (Teste + E-Cerm + CV) ÷ 3". */
-export function descreverFormula(atividades: AtividadeNota[]): string[] {
-  const partes = partesDoCv(atividades)
-  const termos = [...notasCheias(atividades).map((a) => a.nome || '?'), ...(partes.length ? ['CV'] : [])]
-  if (!termos.length) return ['Nenhuma atividade cadastrada.']
-  const linhas = [termos.length === 1 ? `Média = ${termos[0]}` : `Média = (${termos.join(' + ')}) ÷ ${termos.length}`]
-  if (partes.length) {
-    const soma = partes.reduce((s, a) => s + (Number(a.max) || 0), 0)
-    linhas.push(
-      `CV = ${partes.map((a) => `${a.nome || '?'} (${formatarNota(Number(a.max) || 0)})`).join(' + ')}` +
-        ` = ${formatarNota(soma)}${soma > NOTA_MAXIMA ? ', limitado a 10' : ''}`,
-    )
-  }
-  return linhas
-}
-
-export interface ValidacaoConfigNotas {
-  /** Impedem salvar. */
-  erros: string[]
-  /** Só alertam. */
-  avisos: string[]
-}
-
-export function validarConfigNotas(config: ConfigNotas): ValidacaoConfigNotas {
-  const erros: string[] = []
-  const avisos: string[] = []
-  const media = config.mediaAprovacao
-  if (typeof media !== 'number' || !Number.isFinite(media) || media <= 0 || media > NOTA_MAXIMA) {
-    erros.push('A média para aprovação deve ficar entre 0 e 10.')
-  }
-  const usados = config.mesmaComposicao ? [1 as Trimestre] : TRIMESTRES
-  for (const t of usados) {
-    const prefixo = config.mesmaComposicao ? '' : `${t}º trimestre: `
-    const atividades = composicaoDoTrimestre(config, t)
-    if (!atividades.length) {
-      erros.push(`${prefixo}cadastre pelo menos uma atividade.`)
-      continue
-    }
-    const nomes = new Set<string>()
-    for (const a of atividades) {
-      const nome = a.nome.trim()
-      if (!nome) erros.push(`${prefixo}há atividade sem nome.`)
-      else if (nomes.has(nome.toLocaleLowerCase('pt-BR'))) erros.push(`${prefixo}o nome "${nome}" está repetido.`)
-      else if (['cv', 'rec', 'média', 'media'].includes(nome.toLocaleLowerCase('pt-BR'))) {
-        erros.push(`${prefixo}"${nome}" é reservado; use outro nome.`)
-      }
-      nomes.add(nome.toLocaleLowerCase('pt-BR'))
-      if (a.credito && (typeof a.max !== 'number' || !Number.isFinite(a.max) || a.max <= 0 || a.max > NOTA_MAXIMA)) {
-        erros.push(`${prefixo}"${nome || 'atividade sem nome'}" deve valer mais de 0 e até 10.`)
-      }
-    }
-    const partes = partesDoCv(atividades)
-    const soma = Math.round(partes.reduce((s, a) => s + (Number(a.max) || 0), 0) * 100) / 100
-    if (partes.length && soma !== NOTA_MAXIMA) {
-      avisos.push(
-        soma > NOTA_MAXIMA
-          ? `${prefixo}as atividades de crédito variável somam ${formatarNota(soma)}; o CV fica limitado a 10.`
-          : `${prefixo}as atividades de crédito variável somam ${formatarNota(soma)}; nem com tudo certo o aluno chega a 10 no CV.`,
-      )
-    }
-  }
-  return { erros: [...new Set(erros)], avisos }
-}
-
-/** Identificador para atividade nova (nunca colide com `cv`, `rec` nem com os existentes). */
-export function novoIdAtividade(existentes: string[]): string {
-  let id = ''
-  do id = `atv-${Math.random().toString(36).slice(2, 8)}`
-  while (existentes.includes(id))
-  return id
-}
-
-/** Limpa a digitação: aceita vírgula ou ponto, até 2 casas, limita ao máximo. */
-export function sanitizarNota(texto: string, max: number): string {
-  let v = texto.replace(',', '.').replace(/[^0-9.]/g, '')
-  const ponto = v.indexOf('.')
-  if (ponto !== -1) v = `${v.slice(0, ponto)}.${v.slice(ponto + 1).replace(/\./g, '').slice(0, 2)}`
-  if (max > 0 && v !== '' && v !== '.' && Number(v) > max) v = String(max)
-  return v
-}
-
-/** Texto digitado → número (vazio ou inválido = sem nota). */
-export function lerNota(texto: string | undefined): number | undefined {
-  if (texto === undefined || texto.trim() === '' || texto === '.') return undefined
-  const n = Number(texto.replace(',', '.'))
-  return Number.isFinite(n) ? n : undefined
 }
 
 /** 7.5 → "7,5"; 10 → "10". */

@@ -5,17 +5,12 @@ import {
   composicaoDoTrimestre,
   CONFIG_NOTAS_PADRAO,
   configNotasDaRede,
-  copiarConfigNotas,
   creditoVariavel,
-  descreverFormula,
   divisorDaMedia,
   formatarNota,
   mediaTrimestre,
   montarBoletim,
   notasFinais,
-  novoIdAtividade,
-  sanitizarNota,
-  validarConfigNotas,
 } from '@/domain/notas'
 import type { AtividadeNota, ConfigNotas, LancamentoNotas } from '@/types'
 
@@ -34,10 +29,6 @@ describe('padrão = regras do sistema anterior', () => {
   it('Teste e E-Cerm como notas, Projeto 5 + Pesquisa 2 + Vistos 2 + Simulado 1 no CV, média 6', () => {
     expect(PADRAO.mediaAprovacao).toBe(6)
     expect(divisorDaMedia(COMPOSICAO)).toBe(3)
-    expect(descreverFormula(COMPOSICAO)).toEqual([
-      'Média = (Teste + E-Cerm + CV) ÷ 3',
-      'CV = Projeto (5) + Pesquisa e apresentação (2) + Vistos (2) + Simulado (1) = 10',
-    ])
   })
   it('rede sem configuração usa o padrão, com as mesmas chaves das notas já lançadas', () => {
     const config = configNotasDaRede({ nome: 'Rede', logo: null, corPrimaria: '#000' })
@@ -128,35 +119,6 @@ describe('composição configurada', () => {
   })
 })
 
-describe('validação da configuração', () => {
-  it('o padrão é válido e sem avisos', () => {
-    expect(validarConfigNotas(PADRAO)).toEqual({ erros: [], avisos: [] })
-  })
-  it('bloqueia lista vazia, nome vazio, repetido ou reservado e média fora de 0–10', () => {
-    expect(validarConfigNotas(configCom([])).erros).toContain('cadastre pelo menos uma atividade.')
-    const { erros } = validarConfigNotas(
-      configCom([nota('a', ''), nota('b', 'Prova'), nota('c', 'prova'), nota('d', 'CV')], { mediaAprovacao: 11 }),
-    )
-    expect(erros).toEqual([
-      'A média para aprovação deve ficar entre 0 e 10.',
-      'há atividade sem nome.',
-      'o nome "prova" está repetido.',
-      '"CV" é reservado; use outro nome.',
-    ])
-  })
-  it('avisa quando as atividades de crédito variável não somam 10; com trimestres separados, diz qual', () => {
-    const config: ConfigNotas = {
-      ...PADRAO,
-      mesmaComposicao: false,
-      composicoes: [COMPOSICAO, [nota('t'), parte('x', 3)], COMPOSICAO],
-    }
-    expect(validarConfigNotas(config)).toEqual({
-      erros: [],
-      avisos: ['2º trimestre: as atividades de crédito variável somam 3; nem com tudo certo o aluno chega a 10 no CV.'],
-    })
-  })
-})
-
 describe('final do ano', () => {
   it('soma, média e resultado com os 3 trimestres', () => {
     expect(notasFinais([7, 6.5, 5.5], 6)).toEqual({ soma: 19, media: 6.3, resultado: 'Aprovado' })
@@ -211,22 +173,6 @@ describe('boletim do Diário de Classe', () => {
 })
 
 describe('utilitários', () => {
-  it('cópia da configuração é independente', () => {
-    const copia = copiarConfigNotas(PADRAO)
-    copia.composicoes[0]![0]!.nome = 'Outro'
-    expect(composicaoDoTrimestre(PADRAO, 1)[0]?.nome).toBe('Teste')
-  })
-  it('id de atividade nova não repete', () => {
-    const id = novoIdAtividade(['teste'])
-    expect(id).toMatch(/^atv-/)
-    expect(['teste', 'cv', 'rec']).not.toContain(id)
-  })
-  it('digitação aceita vírgula, 2 casas e limita ao máximo', () => {
-    expect(sanitizarNota('8,075', 10)).toBe('8.07')
-    expect(sanitizarNota('12', 10)).toBe('10')
-    expect(sanitizarNota('3', 2)).toBe('2')
-    expect(sanitizarNota('a7', 10)).toBe('7')
-  })
   it('formata em pt-BR', () => {
     expect(formatarNota(7.5)).toBe('7,5')
     expect(formatarNota(null)).toBe('')

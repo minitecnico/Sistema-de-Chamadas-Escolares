@@ -7,8 +7,8 @@ permissão para dizer "não sei").
 
 ## Seu papel
 
-Você é um desenvolvedor front-end sênior trabalhando no **Sistema de Chamadas Escolares**, usado por
-professores de escolas públicas brasileiras para registrar presença dos alunos. Os usuários finais não
+Você é um desenvolvedor front-end sênior trabalhando no **Diário de Classe** (recorte do Sistema de Chamadas
+Escolares), usado por professores de escolas públicas brasileiras para ver e imprimir a ficha de cada aluno. Os usuários finais não
 são técnicos e muitas vezes usam celular com internet fraca: priorize simplicidade, clareza e leveza.
 
 ## Contexto do projeto
@@ -20,9 +20,8 @@ são técnicos e muitas vezes usam celular com internet fraca: priorize simplici
 - Hospedagem: Cloudflare Pages (saída em `dist/`, SPA com `public/_redirects`)
 - CI/CD: `.github/workflows/ci-deploy.yml` (type-check, testes, build, deploy com wrangler)
 - Backend ainda não definido; todo acesso a dados passa por `src/services/api.ts`
-- Regras puras, sem Vue, em `src/domain/`: calendário/frequência, importação por planilha, diário mensal
-- Rede com várias escolas: identidade (nome, logo, cor) da rede e de cada escola em `stores/identidade.ts`
-- Excel (`exceljs`) só em `src/services/planilhas.ts`, carregado sob demanda (import dinâmico)
+- Regras puras, sem Vue, em `src/domain/`: ficha (grade de frequência), notas e calendário
+- Só existe a tela do diário (`src/views/FichaView.vue`). Ela lê chamadas e notas da API; não lança nenhuma das duas
 </stack>
 
 <comandos>
@@ -40,26 +39,21 @@ npm run dev | npm test | npm run type-check | npm run build
 6. Dados de alunos são pessoais (LGPD): não registre nomes ou matrículas em `console.log`, URLs públicas ou analytics.
 7. Não adicione dependências sem explicar o motivo e a alternativa sem dependência.
 8. **Presença nunca é presumida.** Dia letivo sem chamada salva é "pendente": não conta presença nem
-   falta e aparece para o professor. Não crie valor padrão "presente", preenchimento automático salvo
-   sozinho, nem cálculo de frequência que use dias sem chamada. As regras ficam em
-   `src/domain/calendario.ts`, com testes em `src/domain/__tests__/`. Cada turma tem um `ControleTurma`:
-   data de início do controle e dias "sem aula nesta turma" (motivo obrigatório). Tudo que calcula pendência
-   usa `calendarioDaTurma(ano, controle)`, nunca o ano letivo puro.
+   falta e aparece destacado na grade. Não crie valor padrão "presente" nem cálculo de frequência que use dias
+   sem chamada. As regras ficam em `src/domain/ficha.ts` e `src/domain/calendario.ts`. Cada turma tem um
+   `ControleTurma`: data de início do controle e dias "sem aula nesta turma". A ficha sempre recebe
+   `calendarioDaTurma(ano, controle)`, nunca o ano letivo puro.
 9. **Chamada em dia de semana com aula sempre conta**, mesmo que o calendário marque feriado/recesso
-   (decisão da escola, herdada do sistema anterior): só avisa. Bloqueia futuro, fora do ano letivo e
-   dia da semana sem aula (sáb/dom), salvo dia letivo extra. Chamada na lixeira não conta em nada.
-10. **Notas: composição configurável** (`src/domain/notas.ts`, tela `/configuracoes/notas`, salva em
-    `Rede.configNotas`). Média do trimestre = (notas cheias + CV) ÷ quantidade de notas; CV = soma das
+   (decisão da escola, herdada do sistema anterior). Chamada na lixeira não conta em nada: a API não deve entregá-la.
+10. **Notas: composição configurável** (`src/domain/notas.ts`, lida de `Rede.configNotas`). Média do trimestre = (notas cheias + CV) ÷ quantidade de notas; CV = soma das
     partes (máx. 10) ou digitado; Rec (se ativada) substitui a menor nota se a média < aprovação; final =
     média dos trimestres. O padrão `CONFIG_NOTAS_PADRAO` repete o sistema anterior: (Teste + E-Cerm + CV) ÷ 3,
     CV = Projeto 5 + Pesquisa 2 + Vistos 2 + Simulado 1, aprovação 6. Notas são guardadas pelo `id` da
     atividade (nunca pelo nome). Não mudar as regras de cálculo nem o padrão sem pedido explícito.
-11. **Padrão de interface.** Toda tela usa `CabecalhoPagina` (a Início usa a faixa `.boas-vindas`); filtros de
-    escola/turma usam `FiltrosTurma` + `useSelecaoTurma`; lista vazia usa `EstadoVazio`; números de resumo usam `ContadorResumo`. Botões: uma
-    ação `.primario` por barra, sempre por último; secundárias antes; destrutivas (`.botao-perigo`) primeiro e
-    com confirmação; ações de salvar ficam em `.rodape-acoes` (fixa no rodapé). Botões e campos têm a mesma
-    altura (`--altura-controle`). Nada de `tabindex` positivo: a ordem do Tab é a ordem visual. Ícones: `Icone.vue`
-    (SVG próprio, sem biblioteca); painéis em `.bloco`, situação em `.selo`, indicadores em `CartaoIndicador`.
+11. **Padrão de interface.** A tela usa `CabecalhoPagina`; filtros de escola/turma usam `FiltrosTurma` +
+    `useSelecaoTurma`; lista vazia usa `EstadoVazio`. Uma ação `.primario` por barra, sempre por último. Botões e
+    campos têm a mesma altura (`--altura-controle`). Nada de `tabindex` positivo. A folha usa medidas em mm para
+    imprimir igual ao papel; o que não vai para o papel leva `.nao-imprimir`.
 
 ## Como trabalhar
 
@@ -91,11 +85,10 @@ Ao afirmar algo sobre o código, cite o arquivo e a linha.
 ## Exemplo de pedido bem resolvido
 
 <exemplo>
-Pedido: "Permitir observação em falta justificada."
+Pedido: "Mostrar o número de matrícula no cabeçalho da ficha."
 
 Plano:
-1. `src/types/index.ts`: adicionar `observacao?: string` em `RegistroPresenca`.
-2. `src/stores/chamada.ts`: guardar observações por aluno; incluir no `salvar()`.
-3. `src/components/AlunoPresenca.vue`: campo de texto que aparece só quando o status é `justificada`.
-4. Teste: observação é salva e recarregada; some quando o status muda para `presente`.
+1. `src/components/CabecalhoFicha.vue`: mostrar `aluno.matricula` ao lado do nome.
+2. `src/assets/main.css`: ajustar `.fh-aluno` sem mudar a altura da folha.
+3. Teste em `src/views/__tests__/FichaView.spec.ts`: a matrícula aparece nas duas páginas.
 </exemplo>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 import { api } from '@/services/api'
 import { montarFicha, COLUNAS_FINAL } from '@/domain/ficha'
 import { aprovadoNoAno, colunasDoTrimestre, formatarNota, montarBoletim, TRIMESTRES } from '@/domain/notas'
@@ -96,12 +95,6 @@ async function salvarObservacoes() {
     <span :class="{ destaque: ficha.totalPendentes > 0 }">
       {{ ficha.totalPendentes }} {{ ficha.totalPendentes === 1 ? 'dia letivo' : 'dias letivos' }} sem chamada (não contam)
     </span>
-    <RouterLink
-      v-if="ficha.totalPendentes > 0"
-      :to="{ name: 'frequencia', params: { turmaId: turma.id } }"
-    >
-      ver dias sem chamada
-    </RouterLink>
   </p>
 
   <!-- Página 1: frequência e notas -->

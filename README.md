@@ -1,70 +1,64 @@
-# Sistema de Chamadas Escolares
+# Diário de Classe
 
-Aplicação web para professores registrarem a chamada (presença, falta e falta justificada) por turma e por dia.
+Ficha individual do aluno, igual ao caderno em papel, pronta para imprimir ou salvar em PDF (A4 retrato, frente e verso).
+Recorte do Sistema de Chamadas Escolares: só a tela do diário, para ser levada a outro projeto.
 
-- **Front-end:** Vue 3 + Vite + TypeScript, Pinia (estado), Vue Router e ExcelJS (planilhas)
-- **Hospedagem:** Cloudflare Pages
-- **CI/CD:** GitHub Actions (tipos, testes, build e deploy)
-- **Backend:** ainda não definido. Sem `VITE_API_URL`, o app usa dados de demonstração salvos no navegador.
+- **Página 1:** cabeçalho da escola, professor(a), curso/série/turma, grade DIA 01–31 × meses com P/F/J, faltas por mês,
+  total geral, aniversário e tabela de notas por trimestre.
+- **Página 2:** observações (digitadas na tela, salvam ao sair do campo) e assinaturas.
+- Um aluno ou a turma inteira (caderno completo).
 
-## Regras da chamada
+O diário **não lança** chamadas nem notas: ele lê esses dados da API. A única coisa que grava são as observações.
 
-- **Nenhum aluno começa presente.** Todos começam "sem marcar" e a chamada só é gravada quando o
-  professor marca todos e clica em **Salvar chamada**. O botão "Marcar todos presentes" só preenche a
-  tela; sem salvar, nada é registrado.
-- **Dia letivo sem chamada fica pendente.** Não conta presença nem falta. A lista de turmas mostra
-  quantos dias estão sem chamada; a tela de frequência mostra os mais recentes, com link para registrar.
-- **Início (painel):** faixa de boas-vindas com ações rápidas; indicadores (chamadas de hoje, dias sem
-  chamada, frequência geral, alunos abaixo de 75%); "Precisa de atenção" (turmas com dias sem chamada e
-  alunos abaixo do mínimo, do mais urgente ao menos); "Turmas hoje" com a situação da chamada de cada turma.
-- **Chamada da semana** (botão "Fazer chamada" da turma): grade alunos × dias da semana. O professor aperta
-  "Todos presentes" (na semana ou no dia), toca só em quem faltou (P → F → J) e salva; cada dia salvo vira
-  uma chamada e aparece no Diário de Classe. Dia não salvo continua pendente. Feriado aparece fechado, com
-  o botão "Houve aula" para liberar.
-- **Controle por turma** (tela de frequência): "Controlar a partir de" uma data (dias antes não ficam
-  pendentes; o sistema sugere a data da primeira chamada) e "Revisar dias" para marcar, em lote, dias em
-  que não houve aula na turma, com motivo obrigatório. Dá para desfazer. Chamada feita nesses dias continua valendo.
-- **Frequência = presenças ÷ aulas com chamada registrada.** Dias esquecidos não inflam a frequência.
-- **Não dá para fazer chamada** em data futura, fim de semana, feriado, recesso ou fora do ano letivo.
-- **Ano letivo configurável** (menu "Ano letivo"): início e fim, dias da semana com aula, feriados,
-  recessos e dias letivos extras (ex.: sábado letivo). A tela mostra o total de dias letivos e avisa
-  se ficar abaixo dos 200 exigidos pela LDB.
+## Levar para outro projeto
 
-## Cadastro em lote (planilha padrão)
+Requer Vue 3, Pinia e Vue Router, com o alias `@/` apontando para `src/`. Copie:
 
-Menu **Importar planilha**:
+| Arquivo | Para quê |
+| --- | --- |
+| `src/views/FichaView.vue` | a tela (filtros, legenda, botão de imprimir) |
+| `src/components/` | `FichaAluno` (as duas páginas), `CabecalhoFicha`, `FiltrosTurma`, `CabecalhoPagina`, `EstadoVazio` |
+| `src/domain/` | regras puras: `ficha.ts` (grade), `notas.ts` (médias), `calendario.ts` (dias letivos) |
+| `src/composables/useSelecaoTurma.ts`, `src/stores/identidade.ts` | escola e turma escolhidas na URL; rede e escolas |
+| `src/types/index.ts` | formato dos dados |
+| `src/services/api.ts` | acesso a dados: adapte ao seu backend |
+| `src/assets/main.css` | estilos. `.ficha-pagina`, `.fh*`, `.ff*`, `.fn*`, `.fo*`, `.fs`, `@page ficha` e o bloco `@media print` são da folha |
 
-1. Baixe o modelo `.xlsx` (abas Instruções, Escolas, Turmas e Alunos, com listas de opções) ou os
-   cadastros atuais para editar.
-2. Preencha: uma linha por registro; colunas com * são obrigatórias.
-3. Envie. O sistema confere tudo antes de gravar e mostra aba, linha e motivo de cada problema.
-   Com qualquer erro, nada é importado.
+Depois registre a rota (veja `src/router/index.ts`):
 
-Reenviar a planilha atualiza em vez de duplicar: escola pelo código, turma pelo nome dentro da escola,
-aluno pela matrícula. Célula vazia mantém o valor já cadastrado. Também aceita `.csv` (uma aba por arquivo).
+```ts
+{ path: '/diario-de-classe', name: 'diario-de-classe', component: () => import('@/views/FichaView.vue') }
+```
 
-Para testar: `docs/exemplos/planilha-teste.xlsx` traz dados **fictícios** (2 escolas, 5 turmas, 165 alunos).
+O `main.css` também estiliza `body`, `button`, `input`, `select`, `a` e títulos. Se o outro projeto já tem estilos próprios,
+copie só as classes usadas. No projeto de destino, menus e barras precisam da classe `nao-imprimir` para não saírem no papel.
 
-## Personalização
+Se a sua tela já tem os dados, dá para usar só o componente `FichaAluno.vue`: ele recebe tudo por props e só chama a API
+para ler e salvar as observações.
 
-- **Configurações:** nome da rede/secretaria, logo (brasão) e cor principal do sistema.
-- **Escolas:** dados de cada escola (código INEP, endereço, diretor) e a logo usada nos relatórios.
+## Dados que a API precisa entregar
 
-## Relatórios
+Interface `ApiChamadas`, em `src/services/api.ts`. Com `VITE_API_URL` definida, usa estes caminhos; sem ela, usa dados fictícios.
 
-- **Diário de Classe (ficha do aluno):** a folha do caderno em papel, já preenchida. Página 1: cabeçalho
-  da escola (logo, CNPJ, endereço), professor(a), curso/série/turma, grade DIA 01–31 × meses do ano
-  letivo com P/F/J vindos das chamadas, faltas por mês, total geral, aniversário e tabela de notas.
-  Página 2: observações (digitadas no sistema, nas linhas da folha) e assinaturas. Um aluno ou a turma
-  inteira (caderno), em A4 retrato. Disciplinas em Configurações; as colunas de nota seguem a composição das notas.
-- **Notas** (`/notas`): lançamento por turma, disciplina e trimestre. A composição (notas cheias, atividades de crédito variável,
-  recuperação, média para aprovação, igual ou diferente por trimestre) é configurada em **Configurações → Notas**
-  (`/configuracoes/notas`). O padrão é o do sistema anterior: (Teste + E-Cerm + CV) ÷ 3, aprovação 6.
+| Método | Caminho | Retorno |
+| --- | --- | --- |
+| GET | `/rede` | `Rede` (cor, disciplinas, composição das notas) |
+| GET | `/escolas` | `Escola[]` |
+| GET | `/escolas/:id/turmas` | `Turma[]` |
+| GET | `/turmas/:id/alunos` | `Aluno[]` |
+| GET | `/turmas/:id/chamadas` | `Chamada[]`, sem as excluídas |
+| GET | `/turmas/:id/controle/:ano` | `ControleTurma` ou 404 |
+| GET | `/turmas/:id/notas/:ano` | `LancamentoNotas[]` |
+| GET | `/ano-letivo` | `AnoLetivo` ou 404 |
+| GET e PUT | `/alunos/:id/observacoes/:ano` | `{ texto }` ou 404 |
 
-- **Diário de frequência mensal:** alunos × dias letivos do mês, com P/F/J, totais, % de frequência,
-  dias sem chamada destacados e campos de assinatura. Sai com o cabeçalho da rede e da escola.
-  Imprimir/PDF (A4 paisagem) ou exportar para Excel.
-- **Frequência e dias sem chamada** por turma.
+## Regras
+
+- **Presença nunca é presumida.** Dia letivo sem chamada aparece como `·` e não conta presença nem falta.
+- Chamada salva em feriado ou recesso conta normalmente.
+- Falta justificada (J) entra no total de faltas.
+- Média do trimestre no padrão: (Teste + E-Cerm + CV) ÷ 3, aprovação 6. Muda por `Rede.configNotas`.
+- "Aprovado(a)" só é marcado com todas as disciplinas aprovadas nos 3 trimestres e frequência de pelo menos 75%.
 
 ## Rodando localmente
 
@@ -76,31 +70,6 @@ npm run dev          # http://localhost:5173
 npm test             # testes (Vitest)
 npm run type-check   # checagem de tipos
 npm run build        # gera dist/
-npm run pages:dev    # serve dist/ como o Cloudflare Pages serviria
-```
-
-Depois do primeiro `npm install`, faça commit do `package-lock.json`: o CI passa a usar `npm ci` e builds ficam reproduzíveis.
-
-## Estrutura
-
-```
-.github/workflows/ci-deploy.yml  CI + deploy no Cloudflare Pages
-public/
-  _redirects                     fallback da SPA (todas as rotas -> index.html)
-  _headers                       cabeçalhos de segurança e cache
-src/
-  types/        modelos de domínio (Turma, Aluno, Chamada, AnoLetivo)
-  domain/       regras puras: calendário letivo, frequência, importação, diário (+ __tests__)
-  services/     acesso a dados (api.ts) e planilhas Excel (planilhas.ts)
-  stores/       estado com Pinia (+ __tests__)
-  router/       rotas
-  views/        telas (Turmas, Chamada, Frequência, Relatórios, Escolas, Importar, Configurações...)
-  utils/        utilidades de navegador (download, logo, leitura de arquivo)
-  components/   componentes reutilizáveis
-  assets/       CSS global
-docs/           guias do projeto
-CLAUDE.md       instruções para o Claude Code neste repositório
-wrangler.toml   configuração do Cloudflare Pages
 ```
 
 ## Deploy (Cloudflare Pages + GitHub Actions)

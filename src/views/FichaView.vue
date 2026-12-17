@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { api } from '@/services/api'
 import { useIdentidadeStore } from '@/stores/identidade'
@@ -91,9 +91,9 @@ function imprimir() {
 
 <template>
   <div class="nao-imprimir">
-    <CabecalhoPagina titulo="Diário de Classe" :voltar="{ to: '/relatorios', rotulo: 'Relatórios' }">
-      Ficha individual do aluno, igual ao caderno em papel. A frequência vem das chamadas, as notas vêm de
-      <RouterLink to="/notas">Notas</RouterLink> e as observações são digitadas na página 2 de cada aluno.
+    <CabecalhoPagina titulo="Diário de Classe">
+      Ficha individual do aluno, igual ao caderno em papel. A frequência vem das chamadas, as notas vêm dos
+      lançamentos da turma e as observações são digitadas na página 2 de cada aluno.
     </CabecalhoPagina>
 
     <FiltrosTurma :escolas="escolas" :turmas="turmas" :escola-id="escolaId" :turma-id="turmaId" @filtrar="filtrar">
@@ -113,7 +113,7 @@ function imprimir() {
 
     <p v-if="erro" class="erro">{{ erro }}</p>
     <p v-if="anoCarregado && !anoLetivo" class="aviso">
-      Configure o <RouterLink to="/ano-letivo">ano letivo</RouterLink> para gerar o Diário de Classe.
+      Cadastre o ano letivo para gerar o Diário de Classe.
     </p>
     <EstadoVazio v-else-if="anoLetivo && !turma" icone="📒" titulo="Escolha a escola e a turma">
       Escolha um aluno ou deixe "Todos" para o caderno completo da turma.

@@ -1,6 +1,16 @@
 import { ehDiaLetivo } from '@/domain/calendario'
-import { NOMES_MESES, SIGLAS_STATUS } from '@/domain/diario'
-import type { Aluno, AnoLetivo, Chamada, Rede } from '@/types'
+import type { Aluno, AnoLetivo, Chamada, Rede, StatusPresenca } from '@/types'
+
+const NOMES_MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+] as const
+
+const SIGLAS_STATUS: Record<StatusPresenca, string> = {
+  presente: 'P',
+  falta: 'F',
+  justificada: 'J',
+}
 
 /**
  * Diário de Classe individual (ficha do aluno): grade DIA 01–31 × meses do ano letivo,

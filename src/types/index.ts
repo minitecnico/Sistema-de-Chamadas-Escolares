@@ -1,7 +1,5 @@
 export type Turno = 'manhã' | 'tarde' | 'noite' | 'integral'
 
-export const TURNOS: Turno[] = ['manhã', 'tarde', 'noite', 'integral']
-
 export const ROTULOS_TURNO: Record<Turno, string> = {
   manhã: 'Manhã',
   tarde: 'Tarde',
@@ -45,7 +43,7 @@ export interface ConfigNotas {
 
 export interface Escola {
   id: string
-  /** Código INEP ou código interno da rede. Chave da planilha de importação. */
+  /** Código INEP ou código interno da rede. */
   codigo: string
   nome: string
   cnpj?: string
@@ -142,13 +140,6 @@ export interface ControleTurma {
   /** Início do uso do sistema nesta turma (AAAA-MM-DD). null = desde o início do ano letivo. */
   inicioControle: string | null
   diasSemAula: DiaSemAulaTurma[]
-}
-
-/** Conjunto de cadastros, usado na importação em lote. */
-export interface Cadastros {
-  escolas: Escola[]
-  turmas: Turma[]
-  alunos: Aluno[]
 }
 
 export type Trimestre = 1 | 2 | 3

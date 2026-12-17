@@ -1,13 +1,11 @@
 import type {
   Aluno,
   AnoLetivo,
-  Cadastros,
   Chamada,
   ControleTurma,
   Escola,
   LancamentoNotas,
   Rede,
-  Trimestre,
   Turma,
 } from '@/types'
 
@@ -17,44 +15,15 @@ import type {
  */
 export interface ApiChamadas {
   obterRede(): Promise<Rede>
-  salvarRede(rede: Rede): Promise<void>
-
   listarEscolas(): Promise<Escola[]>
-  salvarEscola(escola: Escola): Promise<void>
-  /** Sem `escolaId`, lista as turmas de todas as escolas. */
-  listarTurmas(escolaId?: string): Promise<Turma[]>
-  /** Sem `turmaId`, lista os alunos de toda a rede. */
-  listarAlunos(turmaId?: string): Promise<Aluno[]>
-  /** Grava em lote (cria ou atualiza pelo id). */
-  importarCadastros(dados: Cadastros): Promise<void>
+  listarTurmas(escolaId: string): Promise<Turma[]>
+  listarAlunos(turmaId: string): Promise<Aluno[]>
 
   /** Chamadas da turma, sem as que estão na lixeira. */
   listarChamadas(turmaId: string): Promise<Chamada[]>
-  /** Chamada da turma no dia (null se não existe ou está na lixeira). */
-  buscarChamada(turmaId: string, data: string): Promise<Chamada | null>
-  /** Cria ou substitui a chamada da turma no dia (tira da lixeira, se estiver). */
-  salvarChamada(chamada: Chamada): Promise<void>
-  /** Últimas chamadas de todas as turmas, mais recentes primeiro. */
-  listarChamadasRecentes(limite: number): Promise<Chamada[]>
-  /** Envia para a lixeira (recuperável). */
-  excluirChamada(turmaId: string, data: string): Promise<void>
-  restaurarChamada(turmaId: string, data: string): Promise<void>
-  /** Apaga de vez (só da lixeira). */
-  apagarChamada(turmaId: string, data: string): Promise<void>
-  listarLixeira(): Promise<Chamada[]>
-
   obterAnoLetivo(): Promise<AnoLetivo | null>
-  salvarAnoLetivo(anoLetivo: AnoLetivo): Promise<void>
-
   /** Controle de chamadas da turma no ano (início do controle e dias sem aula). null se nunca ajustado. */
   obterControleTurma(turmaId: string, ano: number): Promise<ControleTurma | null>
-  salvarControleTurma(controle: ControleTurma): Promise<void>
-  /** Controles de todas as turmas no ano (tela inicial). */
-  listarControlesTurmas(ano: number): Promise<ControleTurma[]>
-
-  /** Notas da turma numa disciplina e trimestre (null se ainda não lançadas). */
-  obterNotas(turmaId: string, disciplina: string, ano: number, trimestre: Trimestre): Promise<LancamentoNotas | null>
-  salvarNotas(lancamento: LancamentoNotas): Promise<void>
   /** Todas as notas da turma no ano (todas as disciplinas e trimestres). */
   listarNotasTurma(turmaId: string, ano: number): Promise<LancamentoNotas[]>
 
@@ -90,56 +59,27 @@ function criarApiHttp(baseUrl: string): ApiChamadas {
     return (await resposta.json()) as T
   }
 
-  const enviar = (caminho: string, metodo: 'PUT' | 'POST' | 'DELETE', corpo?: unknown) =>
-    requisitar<void>(caminho, { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo) })
-  const caminhoChamada = (turmaId: string, data: string) => `/turmas/${turmaId}/chamadas/${data}`
-
   return {
     obterRede: async () => (await buscarOuNulo<Rede>('/rede')) ?? { ...REDE_PADRAO },
-    salvarRede: (rede) => enviar('/rede', 'PUT', rede),
-
     listarEscolas: () => requisitar<Escola[]>('/escolas'),
-    salvarEscola: (escola) => enviar(`/escolas/${escola.id}`, 'PUT', escola),
-    listarTurmas: (escolaId) =>
-      requisitar<Turma[]>(escolaId ? `/escolas/${escolaId}/turmas` : '/turmas'),
-    listarAlunos: (turmaId) =>
-      requisitar<Aluno[]>(turmaId ? `/turmas/${turmaId}/alunos` : '/alunos'),
-    importarCadastros: (dados) => enviar('/importacoes', 'POST', dados),
+    listarTurmas: (escolaId) => requisitar<Turma[]>(`/escolas/${escolaId}/turmas`),
+    listarAlunos: (turmaId) => requisitar<Aluno[]>(`/turmas/${turmaId}/alunos`),
 
     listarChamadas: (turmaId) => requisitar<Chamada[]>(`/turmas/${turmaId}/chamadas`),
-    buscarChamada: (turmaId, data) => buscarOuNulo<Chamada>(`/turmas/${turmaId}/chamadas/${data}`),
-    salvarChamada: (chamada) => enviar(caminhoChamada(chamada.turmaId, chamada.data), 'PUT', chamada),
-    listarChamadasRecentes: (limite) => requisitar<Chamada[]>(`/chamadas/recentes?limite=${limite}`),
-    excluirChamada: (turmaId, data) => enviar(caminhoChamada(turmaId, data), 'DELETE'),
-    restaurarChamada: (turmaId, data) => enviar(`${caminhoChamada(turmaId, data)}/restaurar`, 'POST'),
-    apagarChamada: (turmaId, data) => enviar(`${caminhoChamada(turmaId, data)}/definitivo`, 'DELETE'),
-    listarLixeira: () => requisitar<Chamada[]>('/chamadas/lixeira'),
-
     obterAnoLetivo: () => buscarOuNulo<AnoLetivo>('/ano-letivo'),
-    salvarAnoLetivo: (anoLetivo) => enviar('/ano-letivo', 'PUT', anoLetivo),
-
     obterControleTurma: (turmaId, ano) => buscarOuNulo<ControleTurma>(`/turmas/${turmaId}/controle/${ano}`),
-    salvarControleTurma: (c) => enviar(`/turmas/${c.turmaId}/controle/${c.ano}`, 'PUT', c),
-    listarControlesTurmas: (ano) => requisitar<ControleTurma[]>(`/controles/${ano}`),
-
-    obterNotas: (turmaId, disciplina, ano, trimestre) =>
-      buscarOuNulo<LancamentoNotas>(
-        `/turmas/${turmaId}/notas/${ano}/${trimestre}?disciplina=${encodeURIComponent(disciplina)}`,
-      ),
-    salvarNotas: (l) =>
-      enviar(`/turmas/${l.turmaId}/notas/${l.ano}/${l.trimestre}?disciplina=${encodeURIComponent(l.disciplina)}`, 'PUT', l),
     listarNotasTurma: (turmaId, ano) => requisitar<LancamentoNotas[]>(`/turmas/${turmaId}/notas/${ano}`),
 
     obterObservacoes: async (alunoId, ano) =>
       (await buscarOuNulo<{ texto: string }>(`/alunos/${alunoId}/observacoes/${ano}`))?.texto ?? '',
     salvarObservacoes: (alunoId, ano, texto) =>
-      enviar(`/alunos/${alunoId}/observacoes/${ano}`, 'PUT', { texto }),
+      requisitar<void>(`/alunos/${alunoId}/observacoes/${ano}`, { method: 'PUT', body: JSON.stringify({ texto }) }),
   }
 }
 
 // ---------- Implementação de demonstração (localStorage) ----------
 
-const CADASTROS_DEMO: Cadastros = {
+const CADASTROS_DEMO: { escolas: Escola[]; turmas: Turma[]; alunos: Aluno[] } = {
   escolas: [
     {
       id: 'e1',
@@ -165,7 +105,7 @@ const CADASTROS_DEMO: Cadastros = {
   ],
 }
 
-/** Ano letivo de exemplo: confira e ajuste o calendário da sua rede na tela "Ano letivo". */
+/** Ano letivo de exemplo: troque pelo calendário da sua rede. */
 const ANO_LETIVO_DEMO: AnoLetivo = {
   ano: 2026,
   inicio: '2026-02-02',
@@ -186,131 +126,62 @@ const ANO_LETIVO_DEMO: AnoLetivo = {
   diasLetivosExtras: [],
 }
 
-const CHAVES = {
-  chamadas: 'chamadas-demo',
-  anoLetivo: 'ano-letivo-demo',
-  cadastros: 'cadastros-demo',
-  rede: 'rede-demo',
-  observacoes: 'observacoes-demo',
-  notas: 'notas-demo',
-  controles: 'controles-demo',
-}
+/** Chamadas fictícias do 6º Ano A, só para a grade não aparecer vazia na demonstração. */
+const CHAMADAS_DEMO: Chamada[] = (
+  [
+    ['2026-03-02', 'presente', 'presente', 'presente'],
+    ['2026-03-03', 'presente', 'falta', 'presente'],
+    ['2026-03-04', 'presente', 'presente', 'justificada'],
+    ['2026-03-05', 'falta', 'presente', 'presente'],
+    ['2026-03-06', 'presente', 'justificada', 'presente'],
+  ] as const
+).map(([data, ana, bruno, carla]) => ({
+  turmaId: '6a',
+  data,
+  registradaEm: `${data}T12:00:00Z`,
+  registros: [
+    { alunoId: 'a1', status: ana },
+    { alunoId: 'a2', status: bruno },
+    { alunoId: 'a3', status: carla },
+  ],
+}))
 
-/** Junta listas pelo id: itens de `novos` substituem os de mesmo id. */
-function mesclarPorId<T extends { id: string }>(atuais: T[], novos: T[]): T[] {
-  const mapa = new Map(atuais.map((item) => [item.id, item]))
-  for (const item of novos) mapa.set(item.id, item)
-  return [...mapa.values()]
-}
+/** Notas fictícias (composição padrão). */
+const NOTAS_DEMO: LancamentoNotas[] = [
+  {
+    turmaId: '6a',
+    disciplina: 'Matemática',
+    ano: 2026,
+    trimestre: 1,
+    notas: {
+      a1: { teste: 8, ecerm: 7, projeto: 5, pesquisa: 2, vistos: 1, simulado: 1 },
+      a2: { teste: 4, ecerm: 5, cv: 6, rec: 8 },
+    },
+    atualizadoEm: '2026-04-30T12:00:00Z',
+  },
+]
+
+const CHAVE_OBSERVACOES = 'observacoes-demo'
 
 export function criarApiDemo(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): ApiChamadas {
-  function ler<T>(chave: string, padrao: T): T {
-    const salvo = storage.getItem(chave)
-    return salvo ? (JSON.parse(salvo) as T) : structuredClone(padrao)
-  }
-  const gravar = (chave: string, valor: unknown) => storage.setItem(chave, JSON.stringify(valor))
-
-  const lerChamadas = () => ler<Record<string, Chamada>>(CHAVES.chamadas, {})
-  const lerCadastros = () => ler<Cadastros>(CHAVES.cadastros, CADASTROS_DEMO)
-  const chave = (turmaId: string, data: string) => `${turmaId}:${data}`
+  const lerObservacoes = () => JSON.parse(storage.getItem(CHAVE_OBSERVACOES) ?? '{}') as Record<string, string>
 
   return {
-    obterRede: async () => ler<Rede>(CHAVES.rede, REDE_PADRAO),
-    salvarRede: async (rede) => gravar(CHAVES.rede, rede),
+    obterRede: async () => ({ ...REDE_PADRAO }),
+    listarEscolas: async () => CADASTROS_DEMO.escolas,
+    listarTurmas: async (escolaId) => CADASTROS_DEMO.turmas.filter((t) => t.escolaId === escolaId),
+    listarAlunos: async (turmaId) => CADASTROS_DEMO.alunos.filter((a) => a.turmaId === turmaId),
 
-    listarEscolas: async () => lerCadastros().escolas,
-    salvarEscola: async (escola) => {
-      const cadastros = lerCadastros()
-      gravar(CHAVES.cadastros, { ...cadastros, escolas: mesclarPorId(cadastros.escolas, [escola]) })
-    },
-    listarTurmas: async (escolaId) =>
-      lerCadastros().turmas.filter((t) => !escolaId || t.escolaId === escolaId),
-    listarAlunos: async (turmaId) =>
-      lerCadastros().alunos.filter((a) => !turmaId || a.turmaId === turmaId),
-    importarCadastros: async (dados) => {
-      const atuais = lerCadastros()
-      gravar(CHAVES.cadastros, {
-        escolas: mesclarPorId(atuais.escolas, dados.escolas),
-        turmas: mesclarPorId(atuais.turmas, dados.turmas),
-        alunos: mesclarPorId(atuais.alunos, dados.alunos),
-      })
-    },
+    listarChamadas: async (turmaId) => CHAMADAS_DEMO.filter((c) => c.turmaId === turmaId),
+    obterAnoLetivo: async () => ANO_LETIVO_DEMO,
+    obterControleTurma: async () => null,
+    listarNotasTurma: async (turmaId, ano) => NOTAS_DEMO.filter((l) => l.turmaId === turmaId && l.ano === ano),
 
-    listarChamadas: async (turmaId) =>
-      Object.values(lerChamadas()).filter((c) => c.turmaId === turmaId && !c.excluidaEm),
-    buscarChamada: async (turmaId, data) => {
-      const chamada = lerChamadas()[chave(turmaId, data)]
-      return chamada && !chamada.excluidaEm ? chamada : null
-    },
-    salvarChamada: async (chamada) => {
-      const todas = lerChamadas()
-      todas[chave(chamada.turmaId, chamada.data)] = { ...chamada, excluidaEm: null }
-      gravar(CHAVES.chamadas, todas)
-    },
-    listarChamadasRecentes: async (limite) =>
-      Object.values(lerChamadas())
-        .filter((c) => !c.excluidaEm)
-        .sort((a, b) => b.data.localeCompare(a.data) || b.registradaEm.localeCompare(a.registradaEm))
-        .slice(0, limite),
-    excluirChamada: async (turmaId, data) => {
-      const todas = lerChamadas()
-      const chamada = todas[chave(turmaId, data)]
-      if (chamada) {
-        chamada.excluidaEm = new Date().toISOString()
-        gravar(CHAVES.chamadas, todas)
-      }
-    },
-    restaurarChamada: async (turmaId, data) => {
-      const todas = lerChamadas()
-      const chamada = todas[chave(turmaId, data)]
-      if (chamada) {
-        chamada.excluidaEm = null
-        gravar(CHAVES.chamadas, todas)
-      }
-    },
-    apagarChamada: async (turmaId, data) => {
-      const todas = lerChamadas()
-      if (todas[chave(turmaId, data)]?.excluidaEm) {
-        delete todas[chave(turmaId, data)]
-        gravar(CHAVES.chamadas, todas)
-      }
-    },
-    listarLixeira: async () =>
-      Object.values(lerChamadas())
-        .filter((c) => !!c.excluidaEm)
-        .sort((a, b) => (b.excluidaEm ?? '').localeCompare(a.excluidaEm ?? '')),
-
-    obterAnoLetivo: async () => ler<AnoLetivo>(CHAVES.anoLetivo, ANO_LETIVO_DEMO),
-    salvarAnoLetivo: async (anoLetivo) => gravar(CHAVES.anoLetivo, anoLetivo),
-
-    obterControleTurma: async (turmaId, ano) =>
-      ler<Record<string, ControleTurma>>(CHAVES.controles, {})[`${turmaId}|${ano}`] ?? null,
-    salvarControleTurma: async (c) => {
-      const todos = ler<Record<string, ControleTurma>>(CHAVES.controles, {})
-      todos[`${c.turmaId}|${c.ano}`] = c
-      gravar(CHAVES.controles, todos)
-    },
-    listarControlesTurmas: async (ano) =>
-      Object.values(ler<Record<string, ControleTurma>>(CHAVES.controles, {})).filter((c) => c.ano === ano),
-
-    obterNotas: async (turmaId, disciplina, ano, trimestre) =>
-      ler<Record<string, LancamentoNotas>>(CHAVES.notas, {})[`${turmaId}|${disciplina}|${ano}|${trimestre}`] ?? null,
-    salvarNotas: async (l) => {
-      const todas = ler<Record<string, LancamentoNotas>>(CHAVES.notas, {})
-      todas[`${l.turmaId}|${l.disciplina}|${l.ano}|${l.trimestre}`] = l
-      gravar(CHAVES.notas, todas)
-    },
-    listarNotasTurma: async (turmaId, ano) =>
-      Object.values(ler<Record<string, LancamentoNotas>>(CHAVES.notas, {})).filter(
-        (l) => l.turmaId === turmaId && l.ano === ano,
-      ),
-
-    obterObservacoes: async (alunoId, ano) =>
-      ler<Record<string, string>>(CHAVES.observacoes, {})[`${alunoId}:${ano}`] ?? '',
+    obterObservacoes: async (alunoId, ano) => lerObservacoes()[`${alunoId}:${ano}`] ?? '',
     salvarObservacoes: async (alunoId, ano, texto) => {
-      const todas = ler<Record<string, string>>(CHAVES.observacoes, {})
+      const todas = lerObservacoes()
       todas[`${alunoId}:${ano}`] = texto
-      gravar(CHAVES.observacoes, todas)
+      storage.setItem(CHAVE_OBSERVACOES, JSON.stringify(todas))
     },
   }
 }
